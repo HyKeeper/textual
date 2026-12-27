@@ -16,7 +16,7 @@ Textual 0.16.0 lands 9 days after the previous release. We have some new feature
 
 There are two highlights in this release. In no particular order, the first is [TabbedContent](../../widgets/tabbed_content.md) which uses a row of *tabs* to navigate content. You will have likely encountered this UI in the desktop and web. I think in Windows they are known as "Tabbed Dialogs".
 
-This widget combines existing [Tabs](../../widgets/tabs.md) and [ContentSwitcher](../../api/content_switcher.md) widgets and adds an expressive interface for composing. Here's a trivial example to use content tabs to navigate a set of three markdown documents:
+This widget combines existing [Tabs](../../widgets/tabs.md) and [ContentSwitcher](../../widgets/content_switcher.md) widgets and adds an expressive interface for composing. Here's a trivial example to use content tabs to navigate a set of three markdown documents:
 
 ```python
 def compose(self) -> ComposeResult:
