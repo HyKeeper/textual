@@ -280,3 +280,7 @@ def test_id_validation(identifier: str):
     """Regression tests for https://github.com/Textualize/textual/issues/3954."""
     with pytest.raises(BadIdentifier):
         DOMNode(id=identifier)
+
+
+def test_walk_children_default_excludes_self(search):
+    assert [node.id for node in search.walk_children()] == ["b", "d", "c", "e", "f"]
