@@ -57,7 +57,10 @@ class Selection(NamedTuple):
         end_line = min(len(lines), end_line)
 
         if start_line_index == end_line:
-            return lines[start_line_index][start_offset:end_offset]
+            try:
+                return lines[start_line_index][start_offset:end_offset]
+            except IndexError:
+                return ""
 
         selection: list[str] = []
         selected_lines = lines[start_line_index : end_line + 1]
