@@ -649,11 +649,20 @@ class MarkdownTableContent(Widget):
 
     COMPONENT_CLASSES = {"markdown-table--header", "markdown-table--lines"}
 
-    def __init__(self, headers: list[Content], rows: list[list[Content]]):
+    def __init__(
+        self,
+        headers: list[Content],
+        rows: list[list[Content]],
+        alignments: list[str] | None = None,
+    ):
         self.headers = headers.copy()
         """List of header text."""
         self.rows = rows.copy()
         """The row contents."""
+        self.alignments = (
+            list(alignments) if alignments is not None else ["left"] * len(headers)
+        )
+        """Column alignments."""
         super().__init__()
         self.shrink = True
         self.last_row = 0
@@ -665,18 +674,27 @@ class MarkdownTableContent(Widget):
         layout.shrink = True
         layout.stretch_height = True
 
+    def _set_cell_alignment(self, cell: Widget, column_index: int) -> None:
+        """Apply the column alignment to a table cell."""
+        if column_index < len(self.alignments):
+            cell.styles.content_align_horizontal = self.alignments[column_index]
+
     def compose(self) -> ComposeResult:
-        for header in self.headers:
-            yield MarkdownTableCellContents(header, classes="header").with_tooltip(
+        for header_index, header in enumerate(self.headers):
+            cell = MarkdownTableCellContents(header, classes="header").with_tooltip(
                 header
             )
+            self._set_cell_alignment(cell, header_index)
+            yield cell
         for row_index, row in enumerate(self.rows, 1):
-            for cell_index, cell in enumerate(row, 1):
-                yield MarkdownTableCellContents(
+            for cell_index, cell in enumerate(row):
+                cell_widget = MarkdownTableCellContents(
                     cell,
                     classes=f"row{row_index} cell",
-                    name=f"cell{row_index}.{cell_index}",
+                    name=f"cell{row_index}.{cell_index + 1}",
                 ).with_tooltip(cell.plain)
+                self._set_cell_alignment(cell_widget, cell_index)
+                yield cell_widget
             self.last_row = row_index
 
     def _update_content(self, headers: list[Content], rows: list[list[Content]]):
@@ -695,13 +713,13 @@ class MarkdownTableContent(Widget):
         await self.query_children(f".cell.row{self.last_row}").remove()
         new_cells: list[Static] = []
         for row_index, row in enumerate(updated_rows, self.last_row):
-            for cell in row:
-                new_cells.append(
-                    Static(
-                        cell,
-                        classes=f"row{row_index} cell",
-                    ).with_tooltip(cell)
-                )
+            for cell_index, cell in enumerate(row):
+                cell_widget = Static(
+                    cell,
+                    classes=f"row{row_index} cell",
+                ).with_tooltip(cell)
+                self._set_cell_alignment(cell_widget, cell_index)
+                new_cells.append(cell_widget)
         self.last_row = row_index
         await self.mount_all(new_cells)
 
@@ -733,16 +751,19 @@ class MarkdownTable(MarkdownBlock):
         self._rows: list[list[Content]] = []
 
     def compose(self) -> ComposeResult:
-        headers, rows = self._get_headers_and_rows()
+        headers, rows, alignments = self._get_table_data()
         self._headers = headers
         self._rows = rows
-        yield MarkdownTableContent(headers, rows)
+        yield MarkdownTableContent(headers, rows, alignments)
 
-    def _get_headers_and_rows(self) -> tuple[list[Content], list[list[Content]]]:
-        """Get list of headers, and list of rows.
+    def _get_table_data(
+        self,
+    ) -> tuple[list[Content], list[list[Content]], list[str]]:
+        """Get list of headers, list of rows, and column alignments.
 
         Returns:
-            A tuple containing a list of headers, and a list of rows.
+            A tuple containing a list of headers, a list of rows, and a list of
+            column alignments.
         """
 
         def flatten(block: MarkdownBlock) -> Iterable[MarkdownBlock]:
@@ -753,15 +774,32 @@ class MarkdownTable(MarkdownBlock):
 
         headers: list[Content] = []
         rows: list[list[Content]] = []
+        alignments: list[str] = []
         for block in flatten(self):
             if isinstance(block, MarkdownTH):
                 headers.append(block._content)
+                style = (block._token.attrs or {}).get("style", "")
+                match = re.search(
+                    r"text-align\s*:\s*(left|center|right)", style, re.IGNORECASE
+                )
+                alignments.append(
+                    match.group(1).lower() if match is not None else "left"
+                )
             elif isinstance(block, MarkdownTR):
                 rows.append([])
             elif isinstance(block, MarkdownTD):
                 rows[-1].append(block._content)
         if rows and not rows[-1]:
             rows.pop()
+        return headers, rows, alignments
+
+    def _get_headers_and_rows(self) -> tuple[list[Content], list[list[Content]]]:
+        """Get list of headers, and list of rows.
+
+        Returns:
+            A tuple containing a list of headers, and a list of rows.
+        """
+        headers, rows, _alignments = self._get_table_data()
         return headers, rows
 
     async def _update_from_block(self, block: MarkdownBlock) -> None:
